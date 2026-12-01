@@ -1,5 +1,15 @@
 # 更新记录
 
+## 1.19.2.9-A-fabric — 2026-11-28
+
+- 移植至 Fabric 1.19.2：Fabric Loader 0.15.11 与 Fabric API 0.77.0+1.19.2，Loom 1.16.1 构建，Java 17。
+- 数学库由 JOML 换回 `com.mojang.math`：矩阵按列主序手工写入缓冲区（新增 `Matrices` 辅助类），变换矩阵改用 `multiplyWithTranslation`/`multiply` 组合，四元数用轴向构造与 `mul` 累乘。
+- `ItemDisplayContext` 换为 `ItemTransforms.TransformType`；`SpriteContents` 在 1.19.2 不存在，原始像素改经 `TextureAtlasSprite.mainImage` 的 Accessor 读取。
+- `RenderType.end` 使用 1.19.2 的四参形式；`entityTranslucentCull` 仍存在，Iris 通道映射相应保留。
+- 着色器仍为 `ShaderInstance`；1.19.2 无 `getShaderGlintAlpha`，附魔光效强度按 1.0 处理（光效由纹理矩阵滚动驱动）。
+- 配置界面按 1.19.2 的 `PoseStack` 与 `CycleButton`/`OptionInstance.TooltipSupplier` 重写；命令与事件沿用 Fabric API。
+- 冒烟测试改用 1.19.2 的世界创建 API（`LevelSettings`/`DataPackConfig`），世界预设改为平坦（`WorldPresets.FLAT` 配合 `createWorldGenSettings`）以对齐 1.20.1 的测试条件；移除 FPS 字段，因 1.19.2 `FrameTimer` 在取平均帧时长时会越界。
+
 ## 1.20.1.9-B-fabric — 2026-11-09
 
 - 合入 Colin_101 的 Fabric 移植，构建升级至 Loom 1.16.1 / Gradle 9.6.1，增加生产环境冒烟测试。

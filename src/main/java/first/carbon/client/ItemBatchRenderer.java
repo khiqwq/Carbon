@@ -12,14 +12,14 @@ import net.minecraft.client.renderer.entity.ItemEntityRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.client.renderer.texture.SpriteContents;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.SimpleBakedModel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
+import com.mojang.math.Matrix4f;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
@@ -45,13 +45,13 @@ public final class ItemBatchRenderer {
     private final Reference2ObjectOpenHashMap<MultiBufferSource.BufferSource, Source> sources = new Reference2ObjectOpenHashMap<>();
     private final IdentityHashMap<RenderType, Boolean> supportedTypes = new IdentityHashMap<>();
     private final Reference2ObjectOpenHashMap<ShaderInstance, int[]> samplerUnits = new Reference2ObjectOpenHashMap<>();
-    final IdentityHashMap<SpriteContents, Boolean> opaqueSprites = new IdentityHashMap<>();
+    final IdentityHashMap<TextureAtlasSprite, Boolean> opaqueSprites = new IdentityHashMap<>();
     private final int[] uniforms = new int[16];
     private int program;
     private int frame;
     private boolean failed;
     private int irisGeneration = -1;
-    private final org.joml.Vector3f noTransform = new org.joml.Vector3f();
+    private final com.mojang.math.Vector3f noTransform = new com.mojang.math.Vector3f();
     private MethodHandle spriteMarker;
     private boolean spriteApiChecked;
     private GpuShadowBatch shadows;
@@ -162,8 +162,8 @@ public final class ItemBatchRenderer {
                 originX = Math.floor(shadowCamera.x / 256) * 256;
                 originY = Math.floor(shadowCamera.y / 256) * 256;
                 originZ = Math.floor(shadowCamera.z / 256) * 256;
-                shadowView.set(view);
-                shadowProjection.set(projection);
+                shadowView.load(view);
+                shadowProjection.load(projection);
                 shadows.count = 0;
                 shadows.flushed = false;
                 shadows.receivers.clear();
@@ -329,9 +329,9 @@ public final class ItemBatchRenderer {
                 }
                 if (!Carbon.Client.IRIS.usesShader(shader)) {
                     glUseProgram(program);
-                    glUniformMatrix4fv(uniforms[0], false, RenderSystem.getModelViewMatrix().get(memory.mallocFloat(16)));
-                    glUniformMatrix4fv(uniforms[1], false, RenderSystem.getProjectionMatrix().get(memory.mallocFloat(16)));
-                    glUniformMatrix4fv(uniforms[2], false, RenderSystem.getTextureMatrix().get(memory.mallocFloat(16)));
+glUniformMatrix4fv(uniforms[0], false, Matrices.columnMajor(RenderSystem.getModelViewMatrix(), memory.mallocFloat(16)));
+glUniformMatrix4fv(uniforms[1], false, Matrices.columnMajor(RenderSystem.getProjectionMatrix(), memory.mallocFloat(16)));
+glUniformMatrix4fv(uniforms[2], false, Matrices.columnMajor(RenderSystem.getTextureMatrix(), memory.mallocFloat(16)));
                     glUniform1i(uniforms[3], RenderSystem.getShaderFogShape().getIndex());
                     if (shader != null && shader.LIGHT0_DIRECTION != null && shader.LIGHT1_DIRECTION != null) {
                         glUniform3fv(uniforms[4], shader.LIGHT0_DIRECTION.getFloatBuffer());
@@ -354,7 +354,8 @@ public final class ItemBatchRenderer {
                     glUniform1f(uniforms[11], RenderSystem.getShaderFogEnd());
                     glUniform4fv(uniforms[12], RenderSystem.getShaderFogColor());
                     glUniform1i(uniforms[13], type == RenderType.glint() || type == RenderType.glintTranslucent() || type == RenderType.entityGlint() || type == RenderType.entityGlintDirect() ? 1 : 0);
-                    glUniform1f(uniforms[14], RenderSystem.getShaderGlintAlpha());
+                    // 1.19.2 的附魔光效靠纹理矩阵滚动动画，没有独立的透明度 uniform。
+                    glUniform1f(uniforms[14], 1.0f);
                     glUniform1i(uniforms[15], type == RenderType.entityTranslucentCull(TextureAtlas.LOCATION_BLOCKS)
                             || type == RenderType.itemEntityTranslucentCull(TextureAtlas.LOCATION_BLOCKS) ? 0 : 1);
                 }
@@ -515,8 +516,8 @@ public final class ItemBatchRenderer {
                 data = data == null ? MemoryUtil.memAlloc(capacity * 128) : MemoryUtil.memRealloc(data, capacity * 128);
             }
             int offset = count++ * 128;
-            pose.pose().get(offset, data);
-            pose.normal().get(offset + 64, data);
+            Matrices.store(pose.pose(), data, offset);
+            Matrices.store(pose.normal(), data, offset + 64);
             data.putInt(offset + 100, light);
             data.putInt(offset + 104, overlay);
             data.putInt(offset + 108, 0);

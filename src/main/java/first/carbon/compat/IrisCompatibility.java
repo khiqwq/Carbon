@@ -7,7 +7,7 @@ import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
-import org.joml.Vector3f;
+import com.mojang.math.Vector3f;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.system.MemoryStack;
 import org.slf4j.LoggerFactory;
@@ -253,11 +253,11 @@ public final class IrisCompatibility {
                     FloatBuffer floats = memory.mallocFloat(16);
                     IntBuffer integers = memory.mallocInt(16);
                     for (Uniform uniform : program.uniforms) uniform.copy(shader.getId(), floats, integers);
-                    glUniform3f(program.camera, camera.x, camera.y, camera.z);
+                    glUniform3f(program.camera, camera.x(), camera.y(), camera.z());
                     glUniform1f(program.clock, clock);
                     glUniform1f(program.scale, scale);
-                    glUniform3f(program.center, center.x, center.y, center.z);
-                    glUniform3f(program.halfSize, halfSize.x, halfSize.y, halfSize.z);
+                    glUniform3f(program.center, center.x(), center.y(), center.z());
+                    glUniform3f(program.halfSize, halfSize.x(), halfSize.y(), halfSize.z());
                     glUniform1i(program.flat, flat ? 1 : 0);
                     int vao = program.vaos.get(vertexBuffer);
                     if (vao == 0) {
@@ -340,9 +340,9 @@ public final class IrisCompatibility {
         }
 
         @Override
-        public void end(BufferBuilder builder, VertexSorting sorting) {
+        public void end(BufferBuilder builder, int offset, int size, int elementSize) {
             Carbon.Client.RENDERER.flush(owner, this);
-            wrapped.end(builder, sorting);
+            wrapped.end(builder, offset, size, elementSize);
         }
     }
 

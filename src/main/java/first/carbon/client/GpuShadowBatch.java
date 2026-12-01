@@ -12,7 +12,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
+import com.mojang.math.Matrix4f;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 
@@ -84,7 +84,7 @@ final class GpuShadowBatch implements AutoCloseable {
             double z = Mth.lerp(partialTick, entity.zOld, entity.getZ());
             int minY = Mth.floor(y - 0.15f);
             int maxY = Mth.floor(y);
-            var level = entity.level();
+            var level = entity.level;
             for (int bx = Mth.floor(x - 0.15f), maxX = Mth.floor(x + 0.15f); bx <= maxX; bx++) {
                 for (int bz = Mth.floor(z - 0.15f), maxZ = Mth.floor(z + 0.15f); bz <= maxZ; bz++) {
                     for (int by = minY; by <= maxY; by++) {
@@ -175,9 +175,9 @@ final class GpuShadowBatch implements AutoCloseable {
                     vanilla.apply();
                 }
                 glUseProgram(program);
-                glUniformMatrix4fv(viewUniform, false, view.get(memory.mallocFloat(16)));
-                glUniformMatrix4fv(projectionUniform, false, projection.get(memory.mallocFloat(16)));
-                glUniform3f(cameraUniform, (float) (camera.x - originX), (float) (camera.y - originY), (float) (camera.z - originZ));
+glUniformMatrix4fv(viewUniform, false, Matrices.columnMajor(view, memory.mallocFloat(16)));
+glUniformMatrix4fv(projectionUniform, false, Matrices.columnMajor(projection, memory.mallocFloat(16)));
+                glUniform3f(cameraUniform, (float) (camera.x() - originX), (float) (camera.y - originY), (float) (camera.z() - originZ));
                 float[] color = RenderSystem.getShaderColor();
                 glUniform4f(colorUniform, color[0], color[1], color[2], color[3]);
                 float[] fog = RenderSystem.getShaderFogColor();

@@ -15,7 +15,7 @@ import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.entity.ItemEntityRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.renderer.texture.SpriteContents;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.SimpleBakedModel;
@@ -26,12 +26,13 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.client.renderer.block.model.ItemTransforms.TransformType;
+import net.minecraft.client.renderer.block.model.ItemTransforms;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
+import com.mojang.math.Matrix4f;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.system.MemoryStack;
 import org.slf4j.Logger;
@@ -58,7 +59,7 @@ public final class DroppedItemBatchRenderer {
     private final String isFoilName = net.fabricmc.loader.api.FabricLoader.getInstance().getMappingResolver()
             .mapMethodName("intermediary", "net.minecraft.class_1792", "method_7886", "(Lnet/minecraft/class_1799;)Z");
     private final Set<BakedModel> rejected = Collections.newSetFromMap(new IdentityHashMap<>());
-    final IdentityHashMap<SpriteContents, Boolean> opaqueSprites = new IdentityHashMap<>();
+    final IdentityHashMap<TextureAtlasSprite, Boolean> opaqueSprites = new IdentityHashMap<>();
     private final Matrix4f view = new Matrix4f();
     private final Matrix4f projection = new Matrix4f();
     private final Matrix4f sceneView = new Matrix4f();
@@ -118,7 +119,7 @@ public final class DroppedItemBatchRenderer {
     private boolean failed;
     private boolean enabled;
     private int irisGeneration = -1;
-    private final org.joml.Vector3f irisCamera = new org.joml.Vector3f();
+    private final com.mojang.math.Vector3f irisCamera = new com.mojang.math.Vector3f();
     boolean physics;
     boolean capturing;
     public long uploadedBytes;
@@ -146,17 +147,17 @@ public final class DroppedItemBatchRenderer {
             this.physics = physics;
         }
         this.camera = camera.getPosition();
-        if (level != minecraft.level || Math.abs(this.camera.x - originX) > 1024
-                || Math.abs(this.camera.y - originY) > 1024 || Math.abs(this.camera.z - originZ) > 1024) {
+        if (level != minecraft.level || Math.abs(this.camera.x() - originX) > 1024
+                || Math.abs(this.camera.y - originY) > 1024 || Math.abs(this.camera.z() - originZ) > 1024) {
             clear();
             level = minecraft.level;
-            originX = Math.floor(this.camera.x / 256) * 256;
+            originX = Math.floor(this.camera.x() / 256) * 256;
             originY = Math.floor(this.camera.y / 256) * 256;
-            originZ = Math.floor(this.camera.z / 256) * 256;
+            originZ = Math.floor(this.camera.z() / 256) * 256;
         }
-        irisCamera.set((float) (this.camera.x - originX), (float) (this.camera.y - originY), (float) (this.camera.z - originZ));
-        this.view.set(view);
-        this.projection.set(projection);
+        irisCamera.set((float) (this.camera.x() - originX), (float) (this.camera.y - originY), (float) (this.camera.z() - originZ));
+        this.view.load(view);
+        this.projection.load(projection);
         this.partialTick = partialTick;
         ticks = level == null ? 0 : (int) (level.getGameTime() % 24000);
         foilTick = minecraft.gui.getGuiTicks();
@@ -280,17 +281,16 @@ public final class DroppedItemBatchRenderer {
         }
     }
 
-    public boolean submit(ItemStack stack, ItemDisplayContext context, boolean leftHand, PoseStack pose,
+    public boolean submit(ItemStack stack, ItemTransforms.TransformType context, boolean leftHand, PoseStack pose,
                           int light, int overlay, BakedModel model) {
         boolean submitted = false;
-        if (active && !capturing && context == ItemDisplayContext.GROUND && !leftHand
+        if (active && !capturing && context == ItemTransforms.TransformType.GROUND && !leftHand
                 && overlay == OverlayTexture.NO_OVERLAY) {
             GpuDroppedItemBatch batch = find(stack, model, false);
             if (batch != null && !batch.flushed && batch.count < 65536) {
-                transform.set(pose.last().pose());
-                transform.m30(transform.m30() + (float) (camera.x - originX));
-                transform.m31(transform.m31() + (float) (camera.y - originY));
-                transform.m32(transform.m32() + (float) (camera.z - originZ));
+                transform.setIdentity();
+                transform.multiplyWithTranslation((float) (camera.x - originX), (float) (camera.y - originY), (float) (camera.z - originZ));
+                transform.multiply(pose.last().pose());
                 batch.add(transform, pose.last().normal(), 0, 0, false, light, false, 0, 0, 0);
                 batch.lastFrame = frame;
                 instances++;
@@ -303,7 +303,7 @@ public final class DroppedItemBatchRenderer {
     public boolean submitEntity(ItemEntity entity, float partialTick, int light, PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers) {
         boolean submitted = false;
         boolean shadow = Carbon.Client.IRIS.shadowPass();
-        if (active && !capturing && entity.level() == level && level.getEntity(entity.getId()) == entity
+        if (active && !capturing && entity.level == level && level.getEntity(entity.getId()) == entity
                 && !entity.isCurrentlyGlowing() && (!shadow || physics)) {
             ItemStack stack = entity.getItem();
             if (stack.isEmpty()) {
@@ -358,32 +358,35 @@ public final class DroppedItemBatchRenderer {
                         double dy = entity.getY() - entity.yOld;
                         double dz = entity.getZ() - entity.zOld;
                         double speed = dx * dx + dy * dy + dz * dz;
-                        cached.rate = !entity.onGround() && speed > 1.0E-8 ? (float) Math.min(0.8, Math.sqrt(speed) * 4) : 0;
+                        cached.rate = !entity.isOnGround() && speed > 1.0E-8 ? (float) Math.min(0.8, Math.sqrt(speed) * 4) : 0;
                         if (entity.isInWater()) cached.rate *= 0.35f;
                         if (entity.isInLava()) cached.rate *= 0.15f;
-                        if (entity.onGround() && !batch.gui3d) cached.roll = 0;
+                        if (entity.isOnGround() && !batch.gui3d) cached.roll = 0;
                         cached.motionTick = level.getGameTime();
                     }
                     if (shadow) {
-                        var rotation = new org.joml.Quaternionf().rotationY(-entity.getYRot() * Mth.DEG_TO_RAD);
-                        if (batch.flat) rotation.rotateX((float) (Math.PI / 2));
-                        rotation.rotateY(cached.roll + cached.rate * (clock - (float) Math.floor(clock)));
-                        var matrix = new org.joml.Matrix3f().rotation(rotation);
-                        float height = Math.abs(matrix.m01()) * batch.halfSize.x + Math.abs(matrix.m11()) * batch.halfSize.y + Math.abs(matrix.m21()) * batch.halfSize.z;
-                        var center = rotation.transform(batch.center, new org.joml.Vector3f());
-                        var offset = new org.joml.Vector3f();
+                        var rotation = new com.mojang.math.Quaternion(com.mojang.math.Vector3f.YP, -entity.getYRot() * Mth.DEG_TO_RAD, false);
+                        if (batch.flat) rotation.mul(new com.mojang.math.Quaternion(com.mojang.math.Vector3f.XP, (float) (Math.PI / 2), false));
+                        rotation.mul(new com.mojang.math.Quaternion(com.mojang.math.Vector3f.YP, cached.roll + cached.rate * (clock - (float) Math.floor(clock)), false));
+                        float height = Math.abs(rowY(rotation, 1, 0, 0)) * batch.halfSize.x()
+                                + Math.abs(rowY(rotation, 0, 1, 0)) * batch.halfSize.y()
+                                + Math.abs(rowY(rotation, 0, 0, 1)) * batch.halfSize.z();
+                        var center = batch.center.copy();
+                        center.transform(rotation);
+                        var offset = new com.mojang.math.Vector3f();
                         capturing = true;
                         try {
                             for (int copy = 0; copy < copies; copy++) {
                                 int index = copy * 3;
                                 offset.set(spread ? batch.copyOffsets[index] : 0, spread ? batch.copyOffsets[index + 1] : 0, batch.gui3d && spread ? batch.copyOffsets[index + 2] : 0);
-                                rotation.transform(offset);
-                                offset.y = height + (batch.gui3d ? Math.abs(offset.y) : copy * (height * 2 + 0.002f)) + 0.002f;
+                                offset.transform(rotation);
+                                float y = height + (batch.gui3d ? Math.abs(offset.y()) : copy * (height * 2 + 0.002f)) + 0.002f;
+                                offset.set(offset.x(), y, offset.z());
                                 offset.sub(center);
                                 pose.pushPose();
-                                pose.translate(offset.x, offset.y + ((entity.getId() * 0x9E3779B9) >>> 16) * (0.003f / 65535), offset.z);
+                                pose.translate(offset.x(), y + ((entity.getId() * 0x9E3779B9) >>> 16) * (0.003f / 65535), offset.z());
                                 pose.mulPose(rotation);
-                                itemRenderer.render(stack, ItemDisplayContext.GROUND, false, pose, buffers, light, OverlayTexture.NO_OVERLAY, batch.model);
+                                itemRenderer.render(stack, ItemTransforms.TransformType.GROUND, false, pose, buffers, light, OverlayTexture.NO_OVERLAY, batch.model);
                                 pose.popPose();
                             }
                         } finally { capturing = false; }
@@ -450,8 +453,8 @@ public final class DroppedItemBatchRenderer {
             sceneEntityCount = level.getEntityCount();
             sceneCamera = camera;
             sceneCameraEntity = minecraft.getCameraEntity();
-            sceneView.set(view);
-            sceneProjection.set(projection);
+            sceneView.load(view);
+            sceneProjection.load(projection);
             sceneViewScale = Entity.getViewScale();
             sceneRenderDistance = minecraft.options.renderDistance().get();
             sceneEntityDistance = minecraft.options.entityDistanceScaling().get();
@@ -490,8 +493,8 @@ public final class DroppedItemBatchRenderer {
                         if (Double.isNaN(size)) size = 1;
                         updateDistanceMargin = Math.min(updateDistanceMargin, Math.abs(size * 64 * Entity.getViewScale() - item.position().distanceTo(camera)));
                     }
-                    culled = skipVisibility ? !item.shouldRender(camera.x, camera.y, camera.z)
-                            : !dispatcher.shouldRender(item, ((first.carbon.mixin.LevelRendererAccessor) minecraft.levelRenderer).carbon$frustum(), camera.x, camera.y, camera.z);
+                    culled = skipVisibility ? !item.shouldRender(camera.x(), camera.y(), camera.z())
+                            : !dispatcher.shouldRender(item, ((first.carbon.mixin.LevelRendererAccessor) minecraft.levelRenderer).carbon$frustum(), camera.x(), camera.y(), camera.z());
                     if (!culled) {
                         Vec3 probe = item.getLightProbePosition(partialTick);
                         shadowPosition.set(Mth.floor(probe.x), Mth.floor(probe.y), Mth.floor(probe.z));
@@ -564,6 +567,13 @@ public final class DroppedItemBatchRenderer {
             if (!(entity instanceof ItemEntity) || remainingItems.contains(entity)) remainingEntities.add(entity);
         }
         return remainingView;
+    }
+
+    // com.mojang.math 的 Matrix3f 没有公开元素访问，用变换后的基向量取旋转矩阵的 Y 行。
+    private static float rowY(com.mojang.math.Quaternion rotation, float x, float y, float z) {
+        var basis = new com.mojang.math.Vector3f(x, y, z);
+        basis.transform(rotation);
+        return basis.y();
     }
 
     private GpuDroppedItemBatch find(ItemStack stack, BakedModel model, boolean entityBatch) {
@@ -640,7 +650,8 @@ public final class DroppedItemBatchRenderer {
                                     try {
                                         ShaderInstance vanilla = Carbon.Client.IRIS.shader(RenderSystem.getShader(), type, true);
                                         if (vanilla != null) {
-                                            if (vanilla.MODEL_VIEW_MATRIX != null) vanilla.MODEL_VIEW_MATRIX.set(view); if (vanilla.PROJECTION_MATRIX != null) vanilla.PROJECTION_MATRIX.set(projection);
+                                            if (vanilla.MODEL_VIEW_MATRIX != null) vanilla.MODEL_VIEW_MATRIX.set(view);
+                                            if (vanilla.PROJECTION_MATRIX != null) vanilla.PROJECTION_MATRIX.set(projection);
                                             RenderSystem.setupShaderLights(vanilla);
                                             for (int sampler = 0; sampler < 3; sampler++) {
                                                 vanilla.setSampler("Sampler" + sampler, RenderSystem.getShaderTexture(sampler));
@@ -655,17 +666,17 @@ public final class DroppedItemBatchRenderer {
                                         } else {
                                             glUseProgram(drawProgram);
                                             glUniform1i(glGetUniformLocation(drawProgram, "GlintPass"), pass);
-                                            glUniformMatrix4fv(glGetUniformLocation(drawProgram, "TextureMat"), false, RenderSystem.getTextureMatrix().get(memory.mallocFloat(16)));
-                                            glUniform1f(glGetUniformLocation(drawProgram, "GlintAlpha"), RenderSystem.getShaderGlintAlpha());
-                                            glUniformMatrix4fv(glGetUniformLocation(drawProgram, "View"), false, view.get(memory.mallocFloat(16)));
-                                            glUniformMatrix4fv(glGetUniformLocation(drawProgram, "Projection"), false, projection.get(memory.mallocFloat(16)));
-                                            glUniform3f(glGetUniformLocation(drawProgram, "Camera"), (float) (camera.x - originX),
-                                                    (float) (camera.y - originY), (float) (camera.z - originZ));
+                                            glUniformMatrix4fv(glGetUniformLocation(drawProgram, "TextureMat"), false, Matrices.columnMajor(RenderSystem.getTextureMatrix(), memory.mallocFloat(16)));
+                                            glUniform1f(glGetUniformLocation(drawProgram, "GlintAlpha"), 1.0f);
+                                            glUniformMatrix4fv(glGetUniformLocation(drawProgram, "View"), false, Matrices.columnMajor(view, memory.mallocFloat(16)));
+                                            glUniformMatrix4fv(glGetUniformLocation(drawProgram, "Projection"), false, Matrices.columnMajor(projection, memory.mallocFloat(16)));
+                                            glUniform3f(glGetUniformLocation(drawProgram, "Camera"), (float) (camera.x() - originX),
+                                                    (float) (camera.y - originY), (float) (camera.z() - originZ));
                                             glUniform1f(glGetUniformLocation(drawProgram, "Clock"), clock);
                                             glUniform1f(glGetUniformLocation(drawProgram, "GroundScaleY"), batch.groundScaleY);
                                             if (batch.physics) {
-                                                glUniform3f(glGetUniformLocation(drawProgram, "Center"), batch.center.x, batch.center.y, batch.center.z);
-                                                glUniform3f(glGetUniformLocation(drawProgram, "HalfSize"), batch.halfSize.x, batch.halfSize.y, batch.halfSize.z);
+                                                glUniform3f(glGetUniformLocation(drawProgram, "Center"), batch.center.x(), batch.center.y(), batch.center.z());
+                                                glUniform3f(glGetUniformLocation(drawProgram, "HalfSize"), batch.halfSize.x(), batch.halfSize.y(), batch.halfSize.z());
                                                 glUniform1i(glGetUniformLocation(drawProgram, "Flat"), batch.flat ? 1 : 0);
                                             }
                                             for (int sampler = 0; sampler < 3; sampler++) {

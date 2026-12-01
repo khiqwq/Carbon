@@ -53,8 +53,8 @@ final class GpuDroppedInstanceProcessor implements AutoCloseable {
             glUniform1f(glGetUniformLocation(program, "Clock"), clock);
             glUniform1f(glGetUniformLocation(program, "GroundScaleY"), batch.groundScaleY);
             if (batch.physics) {
-                glUniform3f(glGetUniformLocation(program, "Center"), batch.center.x, batch.center.y, batch.center.z);
-                glUniform3f(glGetUniformLocation(program, "HalfSize"), batch.halfSize.x, batch.halfSize.y, batch.halfSize.z);
+                glUniform3f(glGetUniformLocation(program, "Center"), batch.center.x(), batch.center.y(), batch.center.z());
+                glUniform3f(glGetUniformLocation(program, "HalfSize"), batch.halfSize.x(), batch.halfSize.y(), batch.halfSize.z());
                 glUniform1i(glGetUniformLocation(program, "Flat"), batch.flat ? 1 : 0);
             }
             glDispatchCompute((batch.count + 63) / 64, 1, 1);

@@ -1,6 +1,6 @@
 # Carbon（碳）
 
-Minecraft 1.20.1 / Fabric Loader 0.15 及以上（需要 Fabric API）客户端 GPU 物品模型渲染优化模组，Java 17，GPL-3.0 许可证。
+Minecraft 1.19.2 / Fabric Loader 0.15 及以上（需要 Fabric API）客户端 GPU 物品模型渲染优化模组，Java 17，GPL-3.0 许可证。
 
 ![Carbon](branding/mod-cover.svg)
 
@@ -32,19 +32,19 @@ cacheUpdateBudgetMs = 2.0
 
 ## 光影
 
-Iris 访问集中在 `IrisCompatibility`，未向光影模组注入 Mixin；启用光影包时为 Iris 程序派生实例化变体。已验证 Iris 1.7.6 与 Photon v1.3b。
+Iris 访问集中在 `IrisCompatibility`，未向光影模组注入 Mixin；启用光影包时为 Iris 程序派生实例化变体。1.19.2 对应 Iris 1.6.x，未加载光影包实测。
 
 ## 与 Forge 版的差异
 
 - 配置系统由 Forge ConfigSpec 改为内置轻量读写器，键名与旧配置一致并自动迁移 `item_model_optimization-client.toml`。
 - 事件（资源重载、连接断开、渲染阶段、客户端命令）改用 Fabric API 对应入口；`/carbon config` 打开配置界面（Forge 的模组列表“配置”按钮在 Fabric 上无对应通用机制）。
-- 原版 1.20.1 无 `shouldSpreadItems`/`shouldBob` 开关，掉落物始终按原版散布与浮动。
-- Forge 的 `getRenderPasses`/`getRenderTypes` 扩展点不可用，仅接管标准实体通道的普通模型；`SpriteContents` 原始图像与顶点格式偏移通过 Accessor Mixin 读取。
+- 原版 1.19.2 无 `shouldSpreadItems`/`shouldBob` 开关，掉落物始终按原版散布与浮动。
+- Forge 的 `getRenderPasses`/`getRenderTypes` 扩展点不可用，仅接管标准实体通道的普通模型；1.19.2 无 `SpriteContents`，原始像素经 `TextureAtlasSprite.mainImage` 的 Accessor 读取，顶点格式偏移同样通过 Accessor 取得。
 - 静止场景复用不再受 Forge `IClientItemExtensions` 影响。
 
 ## 验证与构建
 
-[更新记录](CHANGELOG.md)。使用 Java 21 执行 `gradlew.bat build`，输出 `build/libs/carbon-1.20.1.9-B-fabric.jar`。`gradlew.bat prodClient -PsmokeTest` 以生产环境 Jar 运行冒烟测试，追加 `-Pbare` 时不加载 Sodium 与 Iris。
+[更新记录](CHANGELOG.md)。使用 Java 21 执行 `gradlew.bat build`，输出 `build/libs/carbon-1.19.2.9-A-fabric.jar`。`gradlew.bat prodClient -PsmokeTest` 以生产环境 Jar 运行冒烟测试，追加 `-Pbare` 时不加载 Sodium 与 Iris。
 
 ## 分支与致谢
 
@@ -55,6 +55,7 @@ Iris 访问集中在 `IrisCompatibility`，未向光影模组注入 Mixin；启�
 | [`1.21.11`](https://github.com/khiqwq/Carbon/tree/1.21.11) | 1.21.11 | Fabric Loader 0.18+，Java 21 | MIT |
 | [`1.21.1`](https://github.com/khiqwq/Carbon/tree/1.21.1) | 1.21.1 | Fabric Loader 0.16+，Java 21 | MIT |
 | [`1.20.1`](https://github.com/khiqwq/Carbon/tree/1.20.1) | 1.20.1 | Fabric Loader 0.15+，Java 17 | GPL-3.0 |
+| [`1.19.2`](https://github.com/khiqwq/Carbon/tree/1.19.2) | 1.19.2 | Fabric Loader 0.15+，Java 17 | GPL-3.0 |
 | [`1.17.1`](https://github.com/khiqwq/Carbon/tree/1.17.1) | 1.17.1 | Fabric Loader 0.15+，Java 16+ | GPL-3.0 |
 
 本项目是 [CHUJIAN-afk/Carbon](https://github.com/CHUJIAN-afk/Carbon)（FirstSight，MIT）的非官方 Fabric 移植。1.20.1 与 1.17.1 分支基于 Colin_101 的 [Carbon-for-Fabric](https://github.com/Colin1456/Carbon-for-Fabric)，沿用其 GPL-3.0 许可证，上游代码的 MIT 声明保留在 `LICENSE-MIT`。

@@ -18,8 +18,9 @@
     "EntitySceneMixin",
     "ItemEntityCacheMixin",
     "ItemEntityRendererMixin",
-    "SpriteContentsAccessor",
     "VertexFormatAccessor",
+    "RenderSystemAccessor",
+    "TextureAtlasSpriteAccessor",
     "ItemStackSceneMixin",
     "ShaderInstanceAccessor",
     "WindowMixin"

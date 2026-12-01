@@ -14,11 +14,12 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.client.renderer.block.model.ItemTransforms.TransformType;
+import net.minecraft.client.renderer.block.model.ItemTransforms;
 import net.minecraft.world.item.ItemStack;
-import org.joml.Matrix3fc;
-import org.joml.Matrix4fc;
-import org.joml.Vector3f;
+import com.mojang.math.Matrix3f;
+import com.mojang.math.Matrix4f;
+import com.mojang.math.Vector3f;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
@@ -99,8 +100,8 @@ final class GpuDroppedItemBatch implements AutoCloseable {
         Map<RenderType, BufferBuilder> builders = new LinkedHashMap<>();
         renderer.capturing = true;
         int[] irisState = first.carbon.Carbon.Client.IRIS.captureItem();
-        Vector3f minimum = new Vector3f(Float.POSITIVE_INFINITY);
-        Vector3f maximum = new Vector3f(Float.NEGATIVE_INFINITY);
+        Vector3f minimum = new Vector3f(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY);
+        Vector3f maximum = new Vector3f(Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY);
         try {
             // 原版无 getRenderPasses：单一物品模型；半透明渲染类型只接受二值透明度贴图，其余交还原版排序。
             RenderType renderType = net.minecraft.client.renderer.ItemBlockRenderTypes.getRenderType(stack, true);
@@ -111,8 +112,8 @@ final class GpuDroppedItemBatch implements AutoCloseable {
                 random.setSeed(42);
                 for (BakedQuad quad : model.getQuads(null, face < 0 ? null : Direction.from3DDataValue(face), random)) {
                     if (!sprites.contains(quad.getSprite())) sprites.add(quad.getSprite());
-                    if (translucent && !renderer.opaqueSprites.computeIfAbsent(quad.getSprite().contents(), sprite -> {
-                        com.mojang.blaze3d.platform.NativeImage image = ((first.carbon.mixin.SpriteContentsAccessor) sprite).carbon$image();
+                    if (translucent && !renderer.opaqueSprites.computeIfAbsent(quad.getSprite(), sprite -> {
+                        com.mojang.blaze3d.platform.NativeImage image = ((first.carbon.mixin.TextureAtlasSpriteAccessor) sprite).carbon$images()[0];
                         boolean binaryAlpha = true;
                         if (image.format().hasAlpha()) {
                             for (int y = 0; y < image.getHeight() && binaryAlpha; y++) {
@@ -133,7 +134,7 @@ final class GpuDroppedItemBatch implements AutoCloseable {
                     }
                 }
             }
-            Minecraft.getInstance().getItemRenderer().render(stack, ItemDisplayContext.GROUND, false, new PoseStack(),
+            Minecraft.getInstance().getItemRenderer().render(stack, ItemTransforms.TransformType.GROUND, false, new PoseStack(),
                     type -> {
                         RenderType target = type == RenderType.entityTranslucentCull(TextureAtlas.LOCATION_BLOCKS)
                                 || type == RenderType.itemEntityTranslucentCull(TextureAtlas.LOCATION_BLOCKS)
@@ -158,12 +159,8 @@ final class GpuDroppedItemBatch implements AutoCloseable {
                         for (int i = 0; i < vertices; i++) {
                             if (physics) {
                                 float x = vertexData.getFloat(i * stride), y = vertexData.getFloat(i * stride + 4), z = vertexData.getFloat(i * stride + 8);
-                                minimum.x = Math.min(minimum.x, x);
-                                minimum.y = Math.min(minimum.y, y);
-                                minimum.z = Math.min(minimum.z, z);
-                                maximum.x = Math.max(maximum.x, x);
-                                maximum.y = Math.max(maximum.y, y);
-                                maximum.z = Math.max(maximum.z, z);
+                                minimum.set(Math.min(minimum.x(), x), Math.min(minimum.y(), y), Math.min(minimum.z(), z));
+                                maximum.set(Math.max(maximum.x(), x), Math.max(maximum.y(), y), Math.max(maximum.z(), z));
                             }
                             int alpha = vertexData.get(i * stride + 15) & 255;
                             if (alpha != 0 && alpha != 255) {
@@ -180,8 +177,11 @@ final class GpuDroppedItemBatch implements AutoCloseable {
                 throw new IllegalArgumentException("Empty model");
             }
             if (physics) {
-                halfSize.set(maximum).sub(minimum).mul(0.5f);
-                center.set(minimum).add(halfSize);
+                halfSize.load(maximum);
+                halfSize.sub(minimum);
+                halfSize.mul(0.5f);
+                center.load(minimum);
+                center.add(halfSize);
             }
         } catch (RuntimeException exception) {
             close();
@@ -197,19 +197,19 @@ final class GpuDroppedItemBatch implements AutoCloseable {
         }
     }
 
-    void add(Matrix4fc matrix, Matrix3fc normal, float ageOffset, float phase, boolean animated,
+    void add(com.mojang.math.Matrix4f matrix, com.mojang.math.Matrix3f normal, float ageOffset, float phase, boolean animated,
              int light, boolean bob, float x, float y, float z) {
         dirty = true;
         ensureCapacity(1);
         int offset = count++ * instanceStride;
-        matrix.get(offset, data);
+        Matrices.store(matrix, data, offset);
         data.putFloat(offset + 64, ageOffset);
         data.putFloat(offset + 68, phase);
         data.putFloat(offset + 72, animated ? 1 : 0);
         data.putFloat(offset + 76, bob ? 1 : 0);
         data.putFloat(offset + 80, light & 65535);
         data.putFloat(offset + 84, light >>> 16);
-        normal.get(offset + 88, data);
+        Matrices.store(normal, data, offset + 88);
         data.putFloat(offset + 124, x);
         data.putFloat(offset + 128, y);
         data.putFloat(offset + 132, z);

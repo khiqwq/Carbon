@@ -1,14 +1,15 @@
 package first.carbon.client;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import first.carbon.Carbon;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+
+import java.util.List;
 
 public final class ItemConfigScreen extends Screen {
     private final Screen parent;
@@ -20,14 +21,14 @@ public final class ItemConfigScreen extends Screen {
 
     @Override
     protected void init() {
-        var settings = java.util.List.of(Carbon.CONFIG.enabled,
+        var settings = List.of(Carbon.CONFIG.enabled,
                 Carbon.CONFIG.optimizeDroppedItems, Carbon.CONFIG.physicalDroppedItems, Carbon.CONFIG.skipVisibilityChecks);
         String[] names = {"enabled", "optimizeDroppedItems", "physicalDroppedItems", "skipVisibilityChecks"};
         for (int i = 0; i < settings.size(); i++) {
             var setting = settings.get(i);
             String key = names[i];
             addRenderableWidget(CycleButton.onOffBuilder(setting.get())
-                    .withTooltip(value -> Tooltip.create(Component.translatable("carbon.configuration." + key + ".tooltip")))
+                    .withTooltip(value -> font.split(Component.translatable("carbon.configuration." + key + ".tooltip"), 200))
                     .create(width / 2 - 100, height / 2 - 48 + i * 24, 200, 20,
                             Component.translatable("carbon.configuration." + key), (button, value) -> {
                                 setting.set(value);
@@ -36,7 +37,7 @@ public final class ItemConfigScreen extends Screen {
                                 Carbon.Client.DROPPED_RENDERER.invalidate();
                             }));
         }
-        var budget = addRenderableWidget(new AbstractSliderButton(width / 2 - 100, height / 2 + 48, 200, 20,
+        addRenderableWidget(new AbstractSliderButton(width / 2 - 100, height / 2 + 48, 200, 20,
                 Component.translatable("carbon.configuration.cacheUpdateBudgetMs").append(": " + Carbon.CONFIG.cacheUpdateBudgetMs.get() + " ms"),
                 Carbon.CONFIG.cacheUpdateBudgetMs.get() / 20) {
             @Override
@@ -50,16 +51,14 @@ public final class ItemConfigScreen extends Screen {
                 Carbon.CONFIG.save();
             }
         });
-        budget.setTooltip(Tooltip.create(Component.translatable("carbon.configuration.cacheUpdateBudgetMs.tooltip")));
-        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> onClose())
-                .bounds(width / 2 - 100, height - 40, 200, 20).build());
+        addRenderableWidget(new Button(width / 2 - 100, height - 40, 200, 20, CommonComponents.GUI_DONE, button -> onClose()));
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics);
-        super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawCenteredString(font, title, width / 2, 30, 0xFFFFFF);
+    public void render(PoseStack pose, int mouseX, int mouseY, float partialTick) {
+        renderBackground(pose);
+        super.render(pose, mouseX, mouseY, partialTick);
+        font.drawShadow(pose, title, width / 2 - font.width(title) / 2, 30, 0xFFFFFF);
     }
 
     @Override
